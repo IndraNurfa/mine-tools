@@ -14,6 +14,7 @@ const TOOLS: [string, () => Promise<Record<string, React.ComponentType<any>>>, s
   ['hash', () => import('../hash/HashTool.tsx'), 'HashTool'],
   ['regex', () => import('../regex/RegexTool.tsx'), 'RegexTool'],
   ['case', () => import('../case/CaseTool.tsx'), 'CaseTool'],
+  ['markdown', () => import('../markdown/MarkdownTool.tsx'), 'MarkdownTool'],
   ['lines', () => import('../lines/LinesTool.tsx'), 'LinesTool'],
   ['json-convert', () => import('../json-convert/JsonConvertTool.tsx'), 'JsonConvertTool'],
   ['cron', () => import('../cron/CronTool.tsx'), 'CronTool'],

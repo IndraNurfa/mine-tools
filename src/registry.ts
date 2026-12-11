@@ -3,7 +3,7 @@ import {
   FileCode, GitCompare, Route, List, Type, Fingerprint, Binary, KeyRound, Clock,
   Hash, Regex, CaseSensitive, ArrowDownAZ, FileJson, CalendarClock, Palette, Link2,
   ShieldCheck, NotebookPen, Dices, TextQuote, Calculator, CalendarDays, Diff, Globe,
-  Table, GitCompareArrows, Send, Terminal,
+  Table, GitCompareArrows, Send, Terminal, FileText,
 } from 'lucide-react';
 
 export interface ToolItem {
@@ -150,6 +150,18 @@ export const TOOL_REGISTRY: ToolItem[] = [
     route: '/case',
     component: React.lazy(() =>
       import('./tools/case/CaseTool.tsx').then((m) => ({ default: m.CaseTool })),
+    ),
+  },
+  {
+    id: 'markdown',
+    resettable: true,
+    name: 'Markdown Previewer',
+    description: 'Live preview of Markdown and HTML, with syntax-coloured code',
+    icon: FileText,
+    group: 'Text',
+    route: '/markdown',
+    component: React.lazy(() =>
+      import('./tools/markdown/MarkdownTool.tsx').then((m) => ({ default: m.MarkdownTool })),
     ),
   },
   {
