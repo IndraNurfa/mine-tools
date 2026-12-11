@@ -58,13 +58,29 @@ function isSafeImageData(url: string): boolean {
 
 // ---------- raw HTML scrubbing ----------
 
-const DROP_TAGS = new Set(['script', 'iframe', 'object', 'embed', 'base', 'meta', 'link', 'form']);
+const DROP_TAGS = new Set([
+  'script', 'iframe', 'object', 'embed', 'base', 'meta', 'link', 'form',
+  // SVG animation can rewrite href to a javascript: URL
+  'animate', 'set', 'animatetransform', 'animatemotion',
+]);
+// Attributes dropped outright: they load remote resources or carry URL lists.
+const DROP_ATTRS = new Set(['srcset', 'poster', 'background']);
+// Elements whose `href` loads a resource, so it is gated like `src`.
+const RESOURCE_HREF_TAGS = new Set(['image', 'use', 'feimage']);
 const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
 const INLINE_TAGS = new Set([
   'a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'font', 'i',
   'img', 'ins', 'kbd', 'label', 'mark', 'q', 's', 'samp', 'small', 'span', 'strike', 'strong',
   'sub', 'sup', 'time', 'tt', 'u', 'var', 'wbr',
 ]);
+
+interface TagOptions {
+  images: boolean;
+  /** Keep <style> elements (only the block scrubber can also clean their content). */
+  style: boolean;
+}
+
+const DEFAULT_TAG_OPTIONS: TagOptions = { images: false, style: false };
 
 interface ParsedTag {
   end: number;
@@ -77,7 +93,7 @@ const isAlpha = (c: string | undefined) => c !== undefined && /[A-Za-z]/.test(c)
 const isNameChar = (c: string | undefined) => c !== undefined && /[A-Za-z0-9-]/.test(c);
 
 /** Parses and rebuilds one tag starting at s[i] === '<'. Returns null when it is not a complete tag. */
-function parseTag(s: string, i: number, lastGt: number): ParsedTag | null {
+function parseTag(s: string, i: number, lastGt: number, opts: TagOptions = DEFAULT_TAG_OPTIONS): ParsedTag | null {
   if (i > lastGt) return null;
   let p = i + 1;
   if (s.startsWith('!--', p)) {
@@ -127,30 +143,43 @@ function parseTag(s: string, i: number, lastGt: number): ParsedTag | null {
       while (q < s.length && isWs(s[q])) q++;
       const quote = s[q];
       if (quote === '"' || quote === "'") {
-        const e = s.indexOf(quote, q + 1);
-        if (e < 0 || e - i > MAX_TAG) return null;
+        const stop = Math.min(s.length, i + MAX_TAG);
+        let e = q + 1;
+        while (e < stop && s[e] !== quote) e++;
+        if (e >= stop) return null;
         value = s.slice(q + 1, e);
         p = e + 1;
       } else {
         const vStart = q;
-        while (q < s.length && !isWs(s[q]) && s[q] !== '>') q++;
+        while (q < s.length && q - i <= MAX_TAG && !isWs(s[q]) && s[q] !== '>' && s[q] !== '<') q++;
+        if (q - i > MAX_TAG || s[q] === '<') return null;
         value = s.slice(vStart, q);
         p = q;
       }
     }
-    if (closing || aName.startsWith('on')) continue;
+    if (closing || aName.startsWith('on') || DROP_ATTRS.has(aName)) continue;
+    if (name === 'a' && (aName === 'target' || aName === 'rel')) continue;
     if (value === null) {
       attrs.push(` ${aName}`);
     } else if (URL_ATTRS.has(aName)) {
       const decoded = decodeEntities(value);
-      if (isSafeUrl(decoded) || (aName === 'src' && isSafeImageData(decoded))) {
+      const isSrc = aName === 'src' || (aName === 'href' && RESOURCE_HREF_TAGS.has(name));
+      if (isSrc && !opts.images) {
+        // remote images stay off until enabled; inline data images are always fine
+        if (isSafeImageData(decoded)) attrs.push(` ${aName}="${esc(decoded)}"`);
+      } else if (isSafeUrl(decoded) || (isSrc && isSafeImageData(decoded))) {
         attrs.push(` ${aName}="${esc(decoded)}"`);
+      }
+    } else if (aName === 'style') {
+      if (!/url\(|@import|expression\(|\\/i.test(decodeEntities(value))) {
+        attrs.push(` style="${escRawAttr(value)}"`);
       }
     } else {
       attrs.push(` ${aName}="${escRawAttr(value)}"`);
     }
   }
-  if (DROP_TAGS.has(name)) return { end: p, html: '', name };
+  if (DROP_TAGS.has(name) || (name === 'style' && !opts.style)) return { end: p, html: '', name };
+  if (name === 'a' && !closing) attrs.push(' rel="noopener noreferrer"');
   return {
     end: p,
     html: `<${closing ? '/' : ''}${name}${attrs.join('')}${selfClosing ? ' /' : ''}>`,
@@ -159,17 +188,29 @@ function parseTag(s: string, i: number, lastGt: number): ParsedTag | null {
 }
 
 /** Scrubs a chunk of raw HTML: unsafe tags and on* attributes are dropped, stray `<` is escaped. */
-function scrubHtml(s: string): string {
+function scrubHtml(s: string, images: boolean): string {
   const lastGt = s.lastIndexOf('>');
+  const opts: TagOptions = { images, style: true };
+  let lower: string | undefined;
   let out = '';
   let last = 0;
   let i = s.indexOf('<');
   while (i >= 0) {
     out += escRawText(s.slice(last, i));
-    const t = parseTag(s, i, lastGt);
+    const t = parseTag(s, i, lastGt, opts);
     if (t) {
       out += t.html;
       last = t.end;
+      if (t.name === 'style' && t.html && !t.html.startsWith('</')) {
+        // raw-text element: clean the CSS and stop before the closing tag
+        lower ??= s.toLowerCase();
+        const close = lower.indexOf('</style', last);
+        const end = close < 0 ? s.length : close;
+        let css = s.slice(last, end).replace(/@import[^;]*;?/gi, '');
+        if (/url\(|expression\(|\\/i.test(css)) css = '';
+        out += css;
+        last = end;
+      }
     } else {
       out += '&lt;';
       last = i + 1;
@@ -383,7 +424,7 @@ function renderInline(s: string, ctx: Ctx, depth: number, inLink = false): strin
       i = m.end;
       start = i;
     } else if (c === '<') {
-      const t = parseTag(s, i, lastGt);
+      const t = parseTag(s, i, lastGt, { images: ctx.images, style: false });
       if (t) {
         flush(i);
         out += t.html;
@@ -406,15 +447,23 @@ function renderInline(s: string, ctx: Ctx, depth: number, inLink = false): strin
     } else if (c === 'h' && !inLink && (s.startsWith('http://', i) || s.startsWith('https://', i)) && (i === 0 || !isAlnum(s[i - 1]))) {
       let e = i;
       while (e < n && s.charCodeAt(e) > 32 && s[e] !== '<' && s[e] !== '>') e++;
-      let url = s.slice(i, e);
-      for (;;) {
-        const last = url[url.length - 1];
-        if (last !== undefined && '.,;:!?\'"*_~'.includes(last)) {
-          url = url.slice(0, -1);
-        } else if (last === ')' && url.split('(').length < url.split(')').length) {
-          url = url.slice(0, -1);
+      let open = 0;
+      let close = 0;
+      for (let k = i; k < e; k++) {
+        if (s[k] === '(') open++;
+        else if (s[k] === ')') close++;
+      }
+      let end = e;
+      while (end > i) {
+        const last = s[end - 1];
+        if ('.,;:!?\'"*_~'.includes(last)) {
+          end--;
+        } else if (last === ')' && open < close) {
+          close--;
+          end--;
         } else break;
       }
+      const url = s.slice(i, end);
       if (url.length > (url.startsWith('https') ? 8 : 7)) {
         flush(i);
         out += anchor(url, esc(url));
@@ -811,7 +860,7 @@ function renderBlocks(lines: string[], ctx: Ctx, depth: number, tight: boolean):
     if (htmlBlockStart(line)) {
       const block: string[] = [];
       while (i < n && !isBlank(lines[i])) block.push(lines[i++]);
-      const html = scrubHtml(block.join('\n'));
+      const html = scrubHtml(block.join('\n'), ctx.images);
       if (html.trim()) out.push(html);
       continue;
     }

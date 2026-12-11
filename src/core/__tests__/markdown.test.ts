@@ -196,4 +196,68 @@ describe('markdown robustness', () => {
       expect(performance.now() - t, unit).toBeLessThan(1000);
     }
   });
+
+  it('does not go quadratic on unterminated raw tags', () => {
+    for (const unit of ['<a/x=', '<a x="', "<a x='", '<a x=1 ']) {
+      const doc = unit.repeat(20000) + ' ">';
+      const t = performance.now();
+      renderMarkdown(doc);
+      renderMarkdown('<div>\n' + doc);
+      expect(performance.now() - t, unit).toBeLessThan(1000);
+    }
+  });
+
+  it('does not go quadratic when trimming closing parentheses of an autolink', () => {
+    const t = performance.now();
+    renderMarkdown('https://x' + ')'.repeat(20000));
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+});
+
+describe('markdown extra scrubbing', () => {
+  it('drops SVG animation elements', () => {
+    for (const t of ['animate', 'set', 'animateTransform', 'animateMotion']) {
+      const out = renderMarkdown(`<svg><a><${t} attributeName="href" values="javascript:alert(1)"/></a></svg>`);
+      expect(out.toLowerCase()).not.toContain(`<${t.toLowerCase()}`);
+      expect(out).not.toContain('javascript');
+    }
+  });
+
+  it('drops srcset, poster and background attributes', () => {
+    const out = renderMarkdown('<img srcset="https://x.test/a.png 2x" alt="k"> <video poster="https://x.test/p.png"></video> <table background="https://x.test/b.png"></table>');
+    expect(out).not.toMatch(/srcset|poster|background/);
+    expect(out).toContain('alt="k"');
+  });
+
+  it('drops style attributes that can load or run things', () => {
+    expect(renderMarkdown('<p style="background:url(https://x.test/a)">a</p>')).not.toContain('style=');
+    expect(renderMarkdown('<p style="background:URL&#40;https://x.test/a)">a</p>')).not.toContain('style=');
+    expect(renderMarkdown('<p style="width:expression(alert(1))">a</p>')).not.toContain('style=');
+    expect(renderMarkdown('<p style="color:red">a</p>')).toContain('style="color:red"');
+  });
+
+  it('removes @import and url() from style elements', () => {
+    const out = renderMarkdown('<style>@import url(https://x.test/a.css);\np{color:red}</style>');
+    expect(out).not.toMatch(/@import|url\(/i);
+    expect(out).toContain('p{color:red}');
+    expect(renderMarkdown('<style>p{background:url(https://x.test/a)}</style>')).not.toMatch(/url\(/i);
+    expect(renderMarkdown('x <style>@import "https://x.test/a.css";</style>')).not.toMatch(/<style/i);
+  });
+
+  it('gates raw img src on the images option', () => {
+    const img = '<img src="https://x.test/a.png" alt="hi">';
+    const off = renderMarkdown(img);
+    expect(off).not.toContain('src=');
+    expect(off).toContain('alt="hi"');
+    expect(renderMarkdown(img, { images: true })).toContain('src="https://x.test/a.png"');
+    expect(renderMarkdown('<img src="data:image/png;base64,AAAA">')).toContain('src="data:image/png;base64,AAAA"');
+    expect(renderMarkdown('<svg><image href="https://x.test/a.png"/></svg>')).not.toContain('href=');
+  });
+
+  it('hardens raw anchors', () => {
+    const out = renderMarkdown('<a href="https://x.test" target="_blank" rel="opener">x</a>');
+    expect(out).not.toContain('target');
+    expect(out).not.toContain('opener"');
+    expect(out).toContain('rel="noopener noreferrer"');
+  });
 });
