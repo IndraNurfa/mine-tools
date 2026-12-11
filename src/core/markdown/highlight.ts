@@ -41,7 +41,7 @@ const LANGS: Record<string, Lang> = {
   json: {
     flags: 'g',
     rules: [
-      { cls: 'tok-key', src: `${DQ}(?=\\s*:)` },
+      { cls: 'tok-key', src: '"(?:[^"\\\\\\n]|\\\\.)*"(?=\\s*:)' },
       { cls: 'tok-str', src: DQ },
       { cls: 'tok-num', src: '-?\\b\\d+\\.?\\d*(?:[eE][+-]?\\d+)?\\b' },
       { cls: 'tok-kw', src: words('true false null') },

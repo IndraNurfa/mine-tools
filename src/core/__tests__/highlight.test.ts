@@ -35,6 +35,22 @@ describe('highlight', () => {
     }
   });
 
+  it('keeps JSON strings containing a colon whole', () => {
+    const out = highlight('{"url": "http://x.com", "t": "a:b"}', 'json');
+    expect(out.match(/<span class="tok-key">/g)).toHaveLength(2);
+    expect(out).toContain('<span class="tok-key">&quot;url&quot;</span>');
+    expect(out).toContain('<span class="tok-key">&quot;t&quot;</span>');
+    expect(out).toContain('<span class="tok-str">&quot;http://x.com&quot;</span>');
+    expect(out).toContain('<span class="tok-str">&quot;a:b&quot;</span>');
+    expect(out.match(/<span/g)).toHaveLength(4);
+  });
+
+  it('does not shorten non-key identifiers in css, yaml and html', () => {
+    expect(highlight('a:hover { color: red }', 'css')).toContain('<span class="tok-key">color</span>');
+    expect(highlight('abc def', 'yaml')).not.toContain('tok-key');
+    expect(highlight('<a hrefx>', 'html')).not.toContain('tok-key');
+  });
+
   it('normalizes aliases', () => {
     expect(normalizeLang('TSX')).toBe('js');
     expect(normalizeLang('yml')).toBe('yaml');
