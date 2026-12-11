@@ -86,7 +86,7 @@ const LANGS: Record<string, Lang> = {
       { cls: 'tok-com', src: '\\/\\*[\\s\\S]*?(?:\\*\\/|$)' },
       { cls: 'tok-str', src: `${DQ}|${SQ}` },
       { cls: 'tok-kw', src: '@[\\w-]+' },
-      { cls: 'tok-key', src: '[\\w-]+(?=\\s*:(?!:))' },
+      { cls: 'tok-key', src: '(?<![\\w-])[\\w-]+(?=\\s*:(?!:))' },
       {
         cls: 'tok-num',
         src: '#[\\da-fA-F]{3,8}\\b|-?(?:\\d*\\.)?\\d+(?:px|em|rem|%|vh|vw|ms|s|deg|fr)?',
@@ -100,7 +100,7 @@ const LANGS: Record<string, Lang> = {
       { cls: 'tok-com', src: '<!--[\\s\\S]*?(?:-->|$)' },
       { cls: 'tok-kw', src: '<[!?\\/]?[A-Za-z][\\w:-]*|\\/?>' },
       { cls: 'tok-str', src: `${DQ}|${SQ}` },
-      { cls: 'tok-key', src: '[\\w:@.-]+(?=\\s*=)' },
+      { cls: 'tok-key', src: '(?<![\\w:@.-])[\\w:@.-]+(?=\\s*=)' },
     ],
   },
   sql: {
@@ -121,7 +121,7 @@ const LANGS: Record<string, Lang> = {
     flags: 'g',
     rules: [
       { cls: 'tok-com', src: `(?:^|(?<=\\s))${HASH_COM}` },
-      { cls: 'tok-key', src: '[\\w.-]+(?=[ \\t]*:(?:[ \\t]|$))' },
+      { cls: 'tok-key', src: '(?<![\\w.-])[\\w.-]+(?=[ \\t]*:(?:[ \\t]|$))' },
       { cls: 'tok-str', src: `${DQ}|${SQ}` },
       { cls: 'tok-num', src: '-?\\b\\d+\\.?\\d*\\b' },
       { cls: 'tok-kw', src: words('true false null yes no') },

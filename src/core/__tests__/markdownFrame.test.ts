@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FRAME_SANDBOX, buildFrame } from '../markdown/frame';
+import { renderMarkdown } from '../markdown/render';
 
 const policyOf = (html: string) =>
   /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
@@ -54,4 +55,34 @@ describe('buildFrame', () => {
     expect(base).toBeLessThan(html.indexOf('<style'));
     expect(html.match(/<base/g)).toHaveLength(1);
   });
+
+  it('defines the task-list styling', () => {
+    expect(buildFrame('', { images: false })).toContain('.task-list-item');
+  });
+});
+
+describe('render + frame pipeline', () => {
+  const hostile = [
+    '<script>alert(1)</script>',
+    '<img src="x" onerror="alert(1)">',
+    '[x](javascript:alert(1))',
+    '<meta http-equiv="refresh" content="0;url=https://x.test">',
+    '<base href="https://evil.test/">',
+    '<iframe src="https://evil.test"></iframe>',
+    '<svg><animate attributeName="href" values="javascript:alert(1)"/></svg>',
+    '<div style="background:url(https://evil.test/a)">x</div>',
+    '![i](https://evil.test/a.png)',
+    '<img src="https://evil.test/a.png" onload="x()">',
+  ];
+  for (const input of hostile) {
+    it(`keeps the document safe for ${input.slice(0, 30)}`, () => {
+      const doc = buildFrame(renderMarkdown(input), { images: false });
+      const head = doc.slice(doc.indexOf('<head>') + 6);
+      expect(head.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true);
+      expect(doc.match(/Content-Security-Policy/g)).toHaveLength(1);
+      expect(doc.match(/<base/g)).toHaveLength(1);
+      const body = doc.slice(doc.indexOf('<body>'));
+      expect(body).not.toMatch(/<script|<meta|<base|<iframe|\son\w+\s*=|javascript:/i);
+    });
+  }
 });

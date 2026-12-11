@@ -8,6 +8,22 @@ import { SAMPLE } from './sample.ts';
 
 type View = 'write' | 'preview';
 
+/**
+ * Changing a loaded iframe's srcdoc navigates it and pushes a history entry
+ * (breaking Back), so every document gets a fresh iframe via the key.
+ */
+export function PreviewFrame({ srcDoc }: { srcDoc: string }): React.ReactElement {
+  return (
+    <iframe
+      key={srcDoc}
+      title="Markdown preview"
+      sandbox={FRAME_SANDBOX}
+      srcDoc={srcDoc}
+      className="w-full flex-1 min-h-0 border-0 bg-canvas"
+    />
+  );
+}
+
 export const MarkdownTool: React.FC = () => {
   const [input, setInput] = usePersistentState('markdown', 'input', SAMPLE);
   const [images, setImages] = usePersistentState('markdown', 'images', false);
@@ -41,7 +57,7 @@ export const MarkdownTool: React.FC = () => {
             extra={
               <>
                 <TextBtn onClick={() => setInput(SAMPLE)}>Sample</TextBtn>
-                <FileButton compact label="Open file" accept=".md,.markdown,.txt,text/markdown,text/plain" onFile={(text) => setInput(text)} />
+                <FileButton compact label="Open file" accept=".md,.markdown,.txt,.html,.htm,text/markdown,text/plain,text/html" onFile={(text) => setInput(text)} />
               </>
             }
           />
@@ -64,12 +80,7 @@ export const MarkdownTool: React.FC = () => {
               </div>
             }
           />
-          <iframe
-            title="Markdown preview"
-            sandbox={FRAME_SANDBOX}
-            srcDoc={srcDoc}
-            className="w-full flex-1 min-h-0 border-0 bg-canvas"
-          />
+          <PreviewFrame srcDoc={srcDoc} />
         </div>
       </div>
     </div>

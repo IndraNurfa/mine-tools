@@ -6,10 +6,15 @@ Write on the left, read on the right. Text can be **bold**, *italic*, ~~struck~~
 
 ## Lists
 
+1. First step
+2. Second step
+
 - Fruit
   - Apple
   - Pear
 - Vegetables
+
+### Task list
 
 - [x] Write it
 - [ ] Ship it
@@ -75,6 +80,10 @@ ${F}go
 func main() {
     fmt.Println("hi")
 }
+${F}
+
+${F}
+plain text, no language
 ${F}
 
 ${F}diff

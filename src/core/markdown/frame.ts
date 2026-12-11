@@ -30,8 +30,8 @@ a:hover { text-decoration-thickness: 2px; }
 ul, ol { padding-left: 1.6em; }
 li + li { margin-top: 0.25em; }
 li > ul, li > ol { margin: 0.25em 0 0; }
-li.task-list-item, li:has(> input[type="checkbox"]) { list-style: none; }
-li > input[type="checkbox"] { margin: 0 0.5em 0 -1.4em; vertical-align: middle; accent-color: #00d992; }
+li.task-list-item { list-style: none; }
+li.task-list-item input[type="checkbox"] { margin: 0 0.5em 0 -1.4em; vertical-align: middle; accent-color: #00d992; }
 hr { border: 0; border-top: 1px solid #3d3a39; margin: 1.6em 0; }
 img { max-width: 100%; height: auto; }
 blockquote { padding: 0.1em 1em; border-left: 3px solid #00d992; color: #c9c9c9; background: rgba(255, 255, 255, 0.03); }
@@ -46,7 +46,7 @@ details[open] > summary { margin-bottom: 0.5em; }
 summary { cursor: pointer; font-weight: 600; }
 table { border-collapse: collapse; display: block; max-width: 100%; overflow: auto; }
 th, td { padding: 6px 13px; border: 1px solid #3d3a39; text-align: left; }
-thead th, th { background: rgba(0, 217, 146, 0.08); font-weight: 600; }
+th { background: rgba(0, 217, 146, 0.08); font-weight: 600; }
 .tok-kw { color: #00d992; }
 .tok-str { color: #fbbf24; }
 .tok-num { color: #2fd6a1; }

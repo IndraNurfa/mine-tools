@@ -64,7 +64,8 @@ const DROP_TAGS = new Set([
   'animate', 'set', 'animatetransform', 'animatemotion',
 ]);
 // Attributes dropped outright: they load remote resources or carry URL lists.
-const DROP_ATTRS = new Set(['srcset', 'poster', 'background']);
+const LINK_TAGS = new Set(['a', 'area']);
+const DROP_ATTRS = new Set(['srcset', 'poster', 'background', 'ping']);
 // Elements whose `href` loads a resource, so it is gated like `src`.
 const RESOURCE_HREF_TAGS = new Set(['image', 'use', 'feimage']);
 const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
@@ -93,10 +94,11 @@ const isAlpha = (c: string | undefined) => c !== undefined && /[A-Za-z]/.test(c)
 const isNameChar = (c: string | undefined) => c !== undefined && /[A-Za-z0-9-]/.test(c);
 
 /** Parses and rebuilds one tag starting at s[i] === '<'. Returns null when it is not a complete tag. */
-function parseTag(s: string, i: number, lastGt: number, opts: TagOptions = DEFAULT_TAG_OPTIONS): ParsedTag | null {
+function parseTag(s: string, i: number, lastGt: number, lastClose: number, opts: TagOptions = DEFAULT_TAG_OPTIONS): ParsedTag | null {
   if (i > lastGt) return null;
   let p = i + 1;
   if (s.startsWith('!--', p)) {
+    if (p + 3 > lastClose) return null; // no closer anywhere ahead: O(1) instead of a scan per candidate
     const e = s.indexOf('-->', p + 3);
     return e < 0 ? null : { end: e + 3, html: '', name: '!--' };
   }
@@ -158,7 +160,7 @@ function parseTag(s: string, i: number, lastGt: number, opts: TagOptions = DEFAU
       }
     }
     if (closing || aName.startsWith('on') || DROP_ATTRS.has(aName)) continue;
-    if (name === 'a' && (aName === 'target' || aName === 'rel')) continue;
+    if (LINK_TAGS.has(name) && (aName === 'target' || aName === 'rel')) continue;
     if (value === null) {
       attrs.push(` ${aName}`);
     } else if (URL_ATTRS.has(aName)) {
@@ -179,7 +181,7 @@ function parseTag(s: string, i: number, lastGt: number, opts: TagOptions = DEFAU
     }
   }
   if (DROP_TAGS.has(name) || (name === 'style' && !opts.style)) return { end: p, html: '', name };
-  if (name === 'a' && !closing) attrs.push(' rel="noopener noreferrer"');
+  if (LINK_TAGS.has(name) && !closing) attrs.push(' rel="noopener noreferrer"');
   return {
     end: p,
     html: `<${closing ? '/' : ''}${name}${attrs.join('')}${selfClosing ? ' /' : ''}>`,
@@ -190,6 +192,7 @@ function parseTag(s: string, i: number, lastGt: number, opts: TagOptions = DEFAU
 /** Scrubs a chunk of raw HTML: unsafe tags and on* attributes are dropped, stray `<` is escaped. */
 function scrubHtml(s: string, images: boolean): string {
   const lastGt = s.lastIndexOf('>');
+  const lastClose = s.lastIndexOf('-->');
   const opts: TagOptions = { images, style: true };
   let lower: string | undefined;
   let out = '';
@@ -197,7 +200,7 @@ function scrubHtml(s: string, images: boolean): string {
   let i = s.indexOf('<');
   while (i >= 0) {
     out += escRawText(s.slice(last, i));
-    const t = parseTag(s, i, lastGt, opts);
+    const t = parseTag(s, i, lastGt, lastClose, opts);
     if (t) {
       out += t.html;
       last = t.end;
@@ -300,6 +303,7 @@ function renderInline(s: string, ctx: Ctx, depth: number, inLink = false): strin
   if (depth > MAX_INLINE_DEPTH) return esc(s);
   const n = s.length;
   const lastGt = s.lastIndexOf('>');
+  const lastClose = s.lastIndexOf('-->');
   const failed = new Set<string>();
   let out = '';
   let start = 0;
@@ -424,7 +428,7 @@ function renderInline(s: string, ctx: Ctx, depth: number, inLink = false): strin
       i = m.end;
       start = i;
     } else if (c === '<') {
-      const t = parseTag(s, i, lastGt, { images: ctx.images, style: false });
+      const t = parseTag(s, i, lastGt, lastClose, { images: ctx.images, style: false });
       if (t) {
         flush(i);
         out += t.html;
@@ -639,7 +643,7 @@ function htmlBlockStart(line: string): boolean {
   const next = line[p + 1];
   if (line.startsWith('<!--', p)) return true;
   if (!isAlpha(next) && !(next === '/' && isAlpha(line[p + 2]))) return false;
-  const t = parseTag(line, p, line.lastIndexOf('>'));
+  const t = parseTag(line, p, line.lastIndexOf('>'), line.lastIndexOf('-->'));
   return t !== null && !INLINE_TAGS.has(t.name);
 }
 
@@ -778,7 +782,7 @@ function renderList(lines: string[], i: number, ctx: Ctx, depth: number): { html
     if (checkbox) {
       inner = inner.startsWith('<p>') ? `<p>${checkbox} ${inner.slice(3)}` : `${checkbox} ${inner}`;
     }
-    return `<li>${inner}</li>`;
+    return checkbox ? `<li class="task-list-item">${inner}</li>` : `<li>${inner}</li>`;
   });
   const tag = first.ordered ? 'ol' : 'ul';
   const startAttr = first.ordered && first.start !== 1 ? ` start="${first.start}"` : '';

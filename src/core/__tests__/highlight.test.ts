@@ -64,4 +64,18 @@ describe('highlight', () => {
     highlight(big, 'js');
     expect(performance.now() - t).toBeLessThan(500);
   });
+
+  it('stays fast on a 100 KB word-like run in every language', () => {
+    const langs = ['json', 'js', 'shell', 'python', 'css', 'html', 'svg', 'sql', 'yaml', 'go', 'diff'];
+    const run = 'a'.repeat(100_000);
+    const path = 'M10-20.5L3,4'.repeat(8_000);
+    for (const lang of langs) {
+      for (const code of [run, path]) {
+        const t = performance.now();
+        highlight(code, lang);
+        const ms = performance.now() - t;
+        expect(ms, `${lang} ${code.slice(0, 4)}`).toBeLessThan(300);
+      }
+    }
+  });
 });

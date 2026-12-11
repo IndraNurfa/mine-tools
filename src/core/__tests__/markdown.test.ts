@@ -260,4 +260,29 @@ describe('markdown extra scrubbing', () => {
     expect(out).not.toContain('opener"');
     expect(out).toContain('rel="noopener noreferrer"');
   });
+
+  it('marks task items for styling, in tight and loose lists', () => {
+    const tight = renderMarkdown('- [x] a\n- b\n- [ ] c');
+    expect(tight.match(/<li class="task-list-item">/g)).toHaveLength(2);
+    const loose = renderMarkdown('- Veg\n\n- [x] Write\n- [ ] Ship');
+    expect(loose.match(/<li class="task-list-item">/g)).toHaveLength(2);
+    expect(loose).toContain('<li>');
+  });
+
+  it('is linear on repeated unclosed comment openers', () => {
+    const t = performance.now();
+    renderMarkdown('a <!-- '.repeat(14_000) + '>');
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+
+  it('treats <area> like <a>: forced rel, no target, no ping', () => {
+    const out = renderMarkdown('<map name="m"><area href="https://x.test" target="_self" ping="https://t.test" rel="opener"></map>');
+    expect(out).toContain('<area');
+    expect(out).toContain('rel="noopener noreferrer"');
+    expect(out).not.toContain('target=');
+    expect(out).not.toContain('ping');
+    expect(out).not.toContain('opener"');
+    const a = renderMarkdown('<a href="https://x.test" ping="https://t.test">x</a>');
+    expect(a).not.toContain('ping');
+  });
 });
