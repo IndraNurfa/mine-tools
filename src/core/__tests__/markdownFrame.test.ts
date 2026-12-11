@@ -46,4 +46,12 @@ describe('buildFrame', () => {
       expect(html).toContain(sel);
     }
   });
+
+  it('opens links in a new tab via a single base target', () => {
+    const html = buildFrame('<a href="https://x.test">x</a>', { images: false });
+    const base = html.indexOf('<base target="_blank">');
+    expect(base).toBeGreaterThan(html.indexOf('Content-Security-Policy'));
+    expect(base).toBeLessThan(html.indexOf('<style'));
+    expect(html.match(/<base/g)).toHaveLength(1);
+  });
 });

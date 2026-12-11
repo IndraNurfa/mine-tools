@@ -60,6 +60,7 @@ export function buildFrame(bodyHtml: string, options: { images: boolean }): stri
   return (
     '<!doctype html><html><head>' +
     `<meta http-equiv="Content-Security-Policy" content="${policy}">` +
+    '<base target="_blank">' +
     '<meta charset="utf-8">' +
     `<style>${STYLE}</style></head><body>${bodyHtml}</body></html>`
   );
