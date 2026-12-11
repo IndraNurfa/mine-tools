@@ -40,6 +40,10 @@ Tokens live in `tailwind.config.js`. This document is the target; [Not yet in co
 
 Never use it for paragraphs, descriptions or decoration.
 
+### Syntax colours
+
+Code blocks in the Markdown previewer use their own palette: keywords and keys `primary`, strings amber `#fbbf24`, numbers `#2fd6a1`, comments `#9ca3af` italic, names and types blue `#60a5fa`. These apply only inside rendered code, never to interface text.
+
 ### Status colors
 
 These carry meaning only. Always pair the color with a word, symbol or number.
